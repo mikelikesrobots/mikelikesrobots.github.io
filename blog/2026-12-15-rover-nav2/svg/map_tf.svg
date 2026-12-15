@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="800"
+   height="800"
+   viewBox="0 0 800 800"
+   role="img"
+   aria-labelledby="title desc"
+   version="1.1"
+   id="svg15"
+   sodipodi:docname="map_tf.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <sodipodi:namedview
+     id="namedview15"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="0.57730219"
+     inkscape:cx="129.91463"
+     inkscape:cy="80.547071"
+     inkscape:window-width="2560"
+     inkscape:window-height="1361"
+     inkscape:window-x="-9"
+     inkscape:window-y="-5"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg15" />
+  <title
+     id="title">Map, robot and camera reference points</title>
+  <desc
+     id="desc">Top view showing base_link 1 m ahead and 0.3 m to the right of map, rotated 30 degrees clockwise. Dimension lines mark both offsets and an arc marks the rotation. Matching crosshairs mark map and base_link. The camera is at the front of the robot, with an obstacle further ahead. No forward arrows are shown.</desc>
+  <defs
+     id="defs2">
+    <marker
+       id="arrow"
+       viewBox="0 0 10 10"
+       refX="5"
+       refY="5"
+       markerWidth="7"
+       markerHeight="7"
+       orient="auto-start-reverse">
+      <path
+         d="M 0,0 10,5 0,10 Z"
+         fill="#355d87"
+         id="path1" />
+    </marker>
+    <g
+       id="reference">
+      <circle
+         r="6"
+         fill="#355d87"
+         id="circle1"
+         cx="0"
+         cy="0" />
+      <path
+         d="M -14,0 H 14 M 0,-14 v 28"
+         stroke="#355d87"
+         stroke-width="2"
+         id="path2" />
+    </g>
+    <style
+       id="style2">
+      text { font-family: Arial, Helvetica, sans-serif; fill: #172b43; }
+      .label { font-size: 26px; font-weight: 700; }
+      .small { font-size: 18px; fill: #52647a; }
+      .leader { fill: none; stroke: #7491b1; stroke-width: 1.5; }
+      .dimension { fill: none; stroke: #355d87; stroke-width: 2; marker-start: url(#arrow); marker-end: url(#arrow); }
+      .guide { fill: none; stroke: #b2becb; stroke-width: 1.5; stroke-dasharray: 7 7; }
+    </style>
+    <marker
+       id="arrow-5"
+       viewBox="0 0 10 10"
+       refX="5"
+       refY="5"
+       markerWidth="7"
+       markerHeight="7"
+       orient="auto-start-reverse"
+       preserveAspectRatio="xMidYMid">
+      <path
+         d="M 0,0 10,5 0,10 Z"
+         fill="#355d87"
+         id="path1-1" />
+    </marker>
+    <marker
+       id="marker2"
+       viewBox="0 0 10 10"
+       refX="5"
+       refY="5"
+       markerWidth="7"
+       markerHeight="7"
+       orient="auto-start-reverse"
+       preserveAspectRatio="xMidYMid">
+      <path
+         d="M 0,0 10,5 0,10 Z"
+         fill="#355d87"
+         id="path2-7" />
+    </marker>
+    <marker
+       id="arrow-5-7"
+       viewBox="0 0 10 10"
+       refX="5"
+       refY="5"
+       markerWidth="7"
+       markerHeight="7"
+       orient="auto-start-reverse"
+       preserveAspectRatio="xMidYMid">
+      <path
+         d="M 0,0 10,5 0,10 Z"
+         fill="#355d87"
+         id="path1-1-6" />
+    </marker>
+    <marker
+       id="marker1"
+       viewBox="0 0 10 10"
+       refX="5"
+       refY="5"
+       markerWidth="7"
+       markerHeight="7"
+       orient="auto-start-reverse"
+       preserveAspectRatio="xMidYMid">
+      <path
+         d="M 0,0 10,5 0,10 Z"
+         fill="#355d87"
+         id="path1-14" />
+    </marker>
+    <marker
+       id="marker1-2"
+       viewBox="0 0 10 10"
+       refX="5"
+       refY="5"
+       markerWidth="7"
+       markerHeight="7"
+       orient="auto-start-reverse"
+       preserveAspectRatio="xMidYMid">
+      <path
+         d="M 0,0 10,5 0,10 Z"
+         fill="#355d87"
+         id="path1-14-2" />
+    </marker>
+  </defs>
+  <rect
+     x="457.41019"
+     y="91.410164"
+     width="150"
+     height="110"
+     rx="3"
+     fill="#eaf1fa"
+     stroke="#355d87"
+     stroke-width="3"
+     id="rect5"
+     transform="rotate(30)" />
+  <!-- Geometry uses 500 drawing units per metre. Map origin (450,1200),
+       base origin (600,700), robot rotated clockwise in this top view. -->
+  <path
+     d="M 308.87568,662.99999 387.87568,393"
+     fill="none"
+     stroke="#b2becb"
+     stroke-width="1.06658"
+     stroke-dasharray="7, 7"
+     id="path3-9"
+     style="stroke-dasharray:6.39948, 2.13316;stroke-dashoffset:0" />
+  <path
+     d="M 549.83346,112.19642 414.98136,345.59624"
+     fill="none"
+     stroke="#b2becb"
+     stroke-width="1.08932"
+     stroke-dasharray="7, 7"
+     id="path4" />
+  <rect
+     x="457.26797"
+     y="-215.75175"
+     width="150"
+     height="38"
+     rx="4"
+     fill="#f4b66a"
+     stroke="#9b5b16"
+     stroke-width="2"
+     id="rect4"
+     transform="rotate(30)" />
+  <path
+     d="m 394.87566,380.87564 13,-22.51666"
+     fill="none"
+     stroke="#7491b1"
+     stroke-width="1.5"
+     id="path5" />
+  <circle
+     cy="96.410164"
+     fill="#087e8b"
+     stroke="#ffffff"
+     stroke-width="2"
+     id="circle5"
+     cx="532.41022"
+     transform="rotate(30)"
+     r="8" />
+  <use
+     href="#reference"
+     id="use5"
+     transform="rotate(30,-539.41016,920.28581)" />
+  <!-- Horizontal labels keep the rotated scene easy to read. -->
+  <path
+     d="M 335.18709,64.792679 H 487.20196"
+     class="leader"
+     id="path6" />
+  <text
+     x="311.50519"
+     y="73.348351"
+     text-anchor="end"
+     class="label"
+     id="text6">Obstacle</text>
+  <path
+     d="m 421.40939,345.64213 87,-35 h 32"
+     fill="none"
+     stroke="#087e8b"
+     stroke-width="2"
+     id="path7" />
+  <text
+     x="549.22607"
+     y="316.38336"
+     class="label"
+     style="fill:#087e8b"
+     id="text7">camera</text>
+  <path
+     d="m 401.87568,392.99999 h 138"
+     class="leader"
+     id="path8" />
+  <text
+     x="549.87567"
+     y="401"
+     class="label"
+     id="text8">base_link</text>
+  <!-- Map-relative offsets, projected onto perpendicular dimension lines. -->
+  <text
+     x="213.06659"
+     y="531.3559"
+     text-anchor="middle"
+     class="label"
+     id="text10-2"
+     style="font-weight:700;font-size:26px;font-family:Arial, Helvetica, sans-serif;fill:#172b43">1 m</text>
+  <path
+     d="m 311.60321,711.54419 h 72.61525"
+     class="dimension"
+     id="path11-1"
+     style="fill:none;stroke:#355d87;stroke-width:1.01237;marker-start:url(#arrow-5);marker-end:url(#arrow-5)" />
+  <text
+     x="348.20917"
+     y="740.91571"
+     text-anchor="middle"
+     class="label"
+     id="text11">0.3 m</text>
+  <!-- Clockwise angle from a line parallel to the map orientation. -->
+  <path
+     d="m 387.87568,377.99999 v -180 m 30,143 67.5,-116.875"
+     class="guide"
+     id="path12" />
+  <path
+     d="m 387.87568,242.99999 a 150,150 0 0 1 75,20.096"
+     fill="none"
+     stroke="#355d87"
+     stroke-width="2"
+     id="path13" />
+  <text
+     x="429.87564"
+     y="227.00002"
+     text-anchor="middle"
+     class="label"
+     id="text13">30°</text>
+  <use
+     href="#reference"
+     x="450"
+     y="1200"
+     id="use13"
+     transform="translate(-141.12432,-543.00001)" />
+  <text
+     x="275.23349"
+     y="685.3324"
+     text-anchor="middle"
+     class="label"
+     id="text14">map</text>
+  <metadata
+     id="metadata15">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:title>Map, robot and camera reference points</dc:title>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <path
+     style="fill:none;stroke:#b2becb;stroke-width:0.897853;stroke-linejoin:round;stroke-dasharray:5.38712, 1.79571;stroke-dashoffset:0;stroke-opacity:1;paint-order:stroke markers fill"
+     d="m 308.87568,656.99999 v 96.8052"
+     id="path14" />
+  <path
+     style="fill:none;stroke:#b2becb;stroke-width:1.71752;stroke-linejoin:round;stroke-dasharray:10.3051, 3.43503;stroke-dashoffset:0;stroke-opacity:1;paint-order:stroke markers fill"
+     d="M 387.35585,392.59288 V 746.82689"
+     id="path14-5" />
+  <path
+     style="fill:none;stroke:#b2becb;stroke-width:1.12892;stroke-linejoin:round;stroke-dasharray:6.77349, 2.25783;stroke-dashoffset:0;stroke-opacity:1;paint-order:stroke markers fill"
+     d="m 188.95803,657.7978 h 117.7206"
+     id="path14-8"
+     sodipodi:nodetypes="cc" />
+  <path
+     style="fill:none;stroke:#b2becb;stroke-width:1.46349;stroke-linejoin:round;stroke-dasharray:8.78085, 2.92696;stroke-dashoffset:0;stroke-opacity:1;paint-order:stroke markers fill"
+     d="m 188.95803,392.99999 h 197.8353"
+     id="path14-8-2"
+     sodipodi:nodetypes="cc" />
+  <path
+     style="fill:none;stroke:#355d87;stroke-width:0.895181;stroke-linejoin:round;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker-end:url(#marker1);paint-order:stroke markers fill"
+     d="M 213.25067,549.75964 V 654.46188"
+     id="path17" />
+  <path
+     style="fill:none;stroke:#355d87;stroke-width:0.895181;stroke-linejoin:round;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker-start:url(#marker1-2);paint-order:stroke markers fill"
+     d="M 213.25067,396.33003 V 501.03227"
+     id="path17-6" />
+</svg>
