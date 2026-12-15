@@ -1,0 +1,573 @@
+---
+title: "Viam Rover Autonomous Navigation with ROS 2 and Nav2"
+slug: viam-navigation-stack
+authors: mike
+tags: [robotics, ros2, navigation, viam, nav2, localisation]
+description: "Learn how the Viam Rover uses Visual SLAM and ROS 2 Nav2 to build maps, localise itself, plan routes, and navigate autonomously."
+youtube: FfuTbV5NqgM
+---
+
+import YouTubeVideo, {BlogVideo} from '@site/src/components/YouTubeVideo';
+
+This post shows how the mapping and navigation work for the Autonomous Viam Rover. See my previous posts ([overall](/blog/autonomous-viam-rover), [ros2_control](/blog/rover-ros2-control), [calibration](/blog/viam-rover-calibration)) in the series for more info on building the robot.
+
+The post goes over how the SLAM algorithm works, how Nav2 plans routes and guides the robot along them, and why I separate mapping from autonomous wandering in this setup.
+
+<!-- truncate -->
+
+:::warning Disclaimer: Some Parts No Longer Available
+
+Unfortunately, since I started publishing posts on the Autonomous Viam Rover, the Viam Rover 2 kit itself has been completely removed from the market, and the Radxa X4 is out of stock at the time of writing. I'm continuing to publish in the hope that the rover's source code and its explanations here are still useful for learning robotics. I'm also hoping to build another low-cost autonomous rover in the future with parts that will remain available for longer after posting about them - stay tuned for that!
+
+:::
+
+<figure className="text--center">
+![Infographic showing data, localisation, and navigation elements of the article](./img/navigation_infographic.webp)
+<figcaption>Infographic showing the major sections of the navigation stack: data, localisation, and navigation. Also lists some important relationships within the major sections, and how to run the system overall.</figcaption>
+</figure>
+
+<BlogVideo />
+
+:::tip Foreword: Poses versus Positions
+
+In robotics, we commonly use the term _pose_ to mean position and orientation of _something_. For a robot arm, each link along the arm has a pose, and the gripper has a pose. With a rover, the robot itself has a pose, the wheels have their own pose, and the camera has a pose. Hence, whenever you read "camera pose", remember it means both the position of the camera and the direction that it's facing.
+
+:::
+
+## Running the Robot
+
+Before diving into how the navigation stack works, let's see it in action. At this point, you should have a robot that is calibrated so it can (mostly) accurately track its own movements. The next thing to do is manually build a map of the robot's environment.
+
+### Setting up Foxglove
+
+Foxglove is an excellent software application for viewing ROS 2 data and sending commands. I use it in this guide for viewing the robot map as it builds. It's also possible to use RViz or another visualisation tool, but I only show Foxglove here.
+
+To be able to use Foxglove, first make sure that the bridge is installed on the robot and the client is installed on the computer you're viewing the map from, like a laptop. To do that, install and launch the bridge on the robot using:
+
+```bash
+# One-time install command
+sudo apt install ros-jazzy-foxglove-bridge
+# Launch the bridge; repeat any time the robot is restarted
+ros2 launch foxglove_bridge foxglove_bridge_launch.xml
+```
+
+On your computer, navigate to [the Foxglove download site](https://foxglove.dev/download) and download the client for your system. Launch the client and use it to connect to your robot using the instructions below.
+
+#### IP Address
+
+I'm not sure why, but the hostname `radxa-x4` doesn't work well for me in Foxglove -- it tends to fail to connect. Instead, I find the IP address using the `ping` command:
+
+```bash
+ping radxa-x4.local
+```
+
+This should give an output similar to:
+
+```bash
+Pinging radxa-x4.local [192.168.50.88] with 32 bytes of data:
+Reply from 192.168.50.88: bytes=32 time=37ms TTL=64
+Reply from 192.168.50.88: bytes=32 time=53ms TTL=64
+Reply from 192.168.50.88: bytes=32 time=70ms TTL=64
+```
+
+Hence, the IP address is `192.168.50.88`.
+
+#### Connecting Foxglove
+
+Now launch Foxglove. You may need to create a free Foxglove account to get started. Once it's open, click the Open Connection button.
+
+<figure className="text--center">
+![Foxglove window showing red box around Open Connection button](./img/open_connection.webp)
+</figure>
+
+Click Foxglove WebSocket and enter the URL `ws://IP:8765`, where IP is from the `ping` command. In this case, it's `ws://192.168.50.88:8765`.
+
+<figure className="text--center">
+![Foxglove connection with WebSocket highlighted and IP address entered](./img/foxglove_ip_address.webp)
+</figure>
+
+The workspace should connect, although there won't be anything visible because the ROS 2 system isn't running on the rover. Use the following command to run the mapping program:
+
+```bash
+ros2 launch viam_rover2 wandering_mapper.launch.py mapping:=true
+```
+
+This will make all the necessary topics visible, allowing us to continue setting up the workspace.
+
+#### Setting up the Workspace
+
+Before being able to view any information from the robot or teleoperate it, we need to set up the controls in Foxglove. First, create a new 3D workspace.
+
+<figure className="text--center">
+![Create workspace button within Foxglove](./img/create_workspace.webp)
+<figcaption>Creating a new 3D workspace within the Foxglove client.</figcaption>
+</figure>
+
+Select 3D. This will open a 3D workspace we can configure to show the mapping data. Click the 3D panel and set the following settings:
+
+- Title: Map
+- Frame section:
+    - Fixed frame: \<Root frame\>
+    - Display frame: map
+- View section:
+    - 3D view: Off
+- Transforms (expand section and click the settings icon on the right):
+    - Label size: 0.08
+- Topics section (click the far right eye to enable these topics):
+    - `/map`
+    - `/plan`
+    - `/plan_smoothed`
+    - `/scan`
+- Expand `/scan` and configure the points:
+    - Point size: 6
+    - Color mode: Gradient (choose your own colours)
+
+Now add a Teleop control. I prefer to add this on the right.
+
+<figure className="text--center">
+![Add teleop control panel to workspace](./img/add_teleop.webp)
+<figcaption>Adding a Teleop panel to the 3D workspace for remotely controlling the robot.</figcaption>
+</figure>
+
+Click the panel to configure it and use the following settings:
+
+- General section:
+    - Publish rate: 4
+    - Topic: `/cmd_vel`
+- Up button:
+    - Value: 0.5
+- Down button:
+    - Value: -0.5
+
+:::tip Nav2-assisted Teleop
+
+These buttons send velocity commands directly to `/cmd_vel`, bypassing Nav2's velocity smoother and collision monitor (see [Navigation](#navigation)). Nav2 also offers [assisted teleop](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/configuring_behavior_server/#assistedteleop-behavior-parameters), which filters manual commands to reduce predicted collisions. This requires configuring and starting the assisted teleop behaviour, such as publishing commands to an intermediate topic like `/cmd_vel_teleop` and configuring Nav2 to act on those commands.
+
+The rover currently isn't set up to do that, but it would be an interesting exercise for the reader!
+
+:::
+
+You can now test that the buttons move the robot around. If your robot is moving or turning too fast with the manual controls, you can adjust these button values to set a more controlled speed.
+
+:::tip Workspace setup complete!
+
+That's the workspace setup complete! This workspace should be automatically loaded whenever you connect to the robot. Whenever mapping or exploring starts, the visualisations should be updated with the latest information.
+
+:::
+
+### Mapping the Room
+
+To map the room, we will launch the robot software, including the navigation stack, in mapping mode. This completely deletes the previous map data and database, allowing us to build from scratch and manually control the robot for clean movement.
+
+If you haven't already done so while setting up Foxglove, launch the robot software in mapping mode:
+
+```bash
+ros2 launch viam_rover2 wandering_mapper.launch.py mapping:=true
+```
+
+The robot will not move unless it is commanded to using messages sent over ROS 2 topics. Choose your favourite way to do this (for example, keyboard or joystick control, or my recommended method of Teleop buttons in Foxglove) and move the robot around the room. Keep an eye on the map to check it stays clean; it may take a couple of full mapping attempts before the robot will build a clean map, as sharp turns can confuse it and corrupt the map.
+
+<figure className="text--center">
+![Animation showing the process of mapping a room using teleoperation buttons](./gif/mapping.gif)
+</figure>
+
+If you've moved the robot around the room as much as you want to explore, and the map looks clean, this step is complete. Quit the current launch script with Ctrl+C and move on to the next section. This will automatically save the current map and database to file, ready to load during the exploration phase.
+
+### Exploring the Room
+
+With the map built, we can load it for any subsequent exploration. Exploration in this context means autonomous wandering within the saved map; the robot is no longer extending that map. Launch the robot in exploration mode:
+
+```bash
+ros2 launch viam_rover2 wandering_mapper.launch.py
+```
+
+The robot needs an approximate initial pose rather than relying on automatic global localisation; once the localisation system has the starting pose, it can continue to track it over time. To set the initial pose, open the control in Foxglove and click where the robot is, then face the arrow where the robot is pointing to confirm its direction.
+
+<figure className="text--center">
+![Initial pose control selection in the top right of the Map panel](./img/initial_pose.webp)
+<figcaption>The initial pose arrow can be selected from the top right of the Map panel. Make sure to publish to `/initialpose`.</figcaption>
+</figure>
+
+The robot's sensed environment should shift to overlay with the saved obstacles. Repeat this process a few times to get the robot localised as accurately as possible.
+
+<figure className="text--center">
+![Animation showing how to localise the robot's initial pose](./gif/localise.gif)
+<figcaption>Hover the arrow where the robot's body should be and click once. Face the arrow in the direction the robot should be facing and click again. The scan data should update to more closely match the walls on the map. Repeat until the scan data overlays the walls.</figcaption>
+</figure>
+
+The robot will start exploring roughly [20 seconds after launching the software](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/launch/wandering_mapper.launch.py#L44), so the initial pose setting needs to be done quite quickly.
+
+:::warning Explore on Command
+
+One change you may wish to make to the robot is to force it to wait until it receives a trigger to start exploring. I'll leave this as an exercise for you! The purpose of the robot is to be a cost-effective learning tool, and this would be a simple first task to accomplish. Make it so the robot does not start exploring until a message is received on a particular topic, then configure Foxglove with a "Start Exploring" button that sends this message. At that point, you can take all the time you want setting the initial pose!
+
+:::
+
+The robot should start exploring the space you've mapped for it. Now you can let it roam, and see how well it keeps to the paths shown on the Foxglove map.
+
+<figure className="text--center">
+![Animation showing the robot wandering the mapped space](./gif/wander.gif)
+</figure>
+
+Now we have the robot running, let's take a deeper look at what's happening during the mapping and exploration stages.
+
+## Localisation and Navigation
+
+### Navigation Stack
+
+The navigation stack separates out into three major parts: data, localisation, and navigation.
+
+<figure className="text--center">
+![Diagram showing source data, localisation, and navigation](./img/nav_stack.webp)
+<figcaption>Rough navigation stack diagram, showing data used for navigation, the localisation block, and the navigation block.</figcaption>
+</figure>
+
+The data used for the navigation stack is mostly odometry from the EKF, which incorporates encoder and IMU data; a depth image from the RealSense D421, converted to a laser scan and used for mapping and navigation; and an infrared (IR) image, also from the RealSense, which is used to track key visual features during localisation.
+
+#### What is Localisation?
+
+Localisation estimates the current pose of the robot. It uses:
+- Sensor data
+- The current map
+- Previous robot poses
+
+SLAM stands for Simultaneous Localisation And Mapping. That means an algorithm that estimates the current pose of the robot (localisation) while also building a map of the environment. For the rover, the mapping phase uses SLAM, and the exploration phase uses localisation alone, and both are managed by RTAB-Map.
+
+:::note Splitting Mapping and Exploring
+
+In my testing, rapid turns and acceleration sometimes caused the estimated pose to drift enough to distort the map. This is why the robot's operation is split into mapping and exploration phases: during mapping, the robot is driven manually with slower, controlled movements to build a clean map; during exploration, it loads that map for localisation while it wanders. This made the setup more reliable, although localisation can still drift under manual control, which is why you may need a couple of attempts to produce a clean map.
+
+Separating these phases is a choice rather than a requirement of Nav2, as Nav2 can navigate while SLAM continues building the map. Another exercise for the reader is to run SLAM while exploring and see how the robot performs.
+
+:::
+
+#### What is Navigation?
+
+Navigation plans paths and guides robots along them using:
+
+- A starting pose (estimated from localisation)
+- A destination pose
+- Data about the environment, such as obstacles and walls
+
+Navigation tends to work by building costmaps of the environment and planning a path between two poses within those costmaps. For the rover, this is managed by Nav2.
+
+The rest of this section explains how these two major subsystems work. However, before getting to localisation, it's useful to understand how transform frames work, as these are how the localisation system can correct odometry errors from the robot's control system.
+
+### Transform Frames
+
+Take the Viam Rover, and imagine the camera mounted on the front sees an obstacle 1 m directly in front of the robot. That obstacle is actually 1 m away from the _camera_, not from the centre of the robot. We can define a `base_link` frame at the centre of the robot, and a `camera` frame 10 cm in front of `base_link`. Then the obstacle is 1 m away in the `camera` frame and 1.1 m away in the `base_link` frame.
+
+<figure className="text--center">
+<div style={{ backgroundColor: '#fff' }}>
+
+![Diagram showing robot and camera frames](./svg/camera_tf.svg)
+
+</div>
+<figcaption>Diagram showing the `base_link` (robot) pose, `camera` pose, and `obstacle` position relative to the `camera` and `base_link`.</figcaption>
+</figure>
+
+What if we now want to add the obstacle to our _map_? The map always stays still, but the robot moves around. That means we need to figure out where the obstacle is in the `map` frame.
+
+This process of figuring out where a pose is in another frame is called transforming it. We define a fixed transform between `base_link` and `camera`, because that transform will never change; the camera is fixed to the robot frame. If we had a robot arm with a gripper attached to the robot, we might change the transform between `gripper` and `base_link` depending on where the gripper is. 
+
+For a robot moving around a map, we can define a transform between `map` and `base_link`, which tells us how to transform an object from the `base_link` frame into the `map` frame.
+
+<figure className="text--center">
+<div style={{ backgroundColor: '#fff' }}>
+
+![Diagram showing map, robot, and camera frames](./svg/map_tf.svg)
+
+</div>
+<figcaption>Add the `map` frame to the diagram. The navigation system now needs to transform the obstacle from the `camera` frame to the map frame.</figcaption>
+</figure>
+
+Now, if we want to transform our example obstacle from the `camera` frame to the map frame, we look up the transform tree between them: the obstacle is in the `camera` frame, so we need to transform it into the `base_link` frame, then into the `map` frame.
+
+#### `tf2`
+
+In ROS 2, we use the `tf2` framework to manage transforms. Static transforms (transforms that don't change) can be defined in configuration, such as the transform from `base_link` to the camera and IMU; these static transforms are published by the `static_transform_publisher`, or by `robot_state_publisher` from fixed joints in the robot description. Dynamic transforms (transforms that _can_ change) can be updated while the robot is running, such as the wheel poses and where the robot is on the map (the `map` to `base_link` transform).
+
+`tf2` is responsible for storing the transforms between frames and allows nodes to look up transforms. In our example above, the navigation system may want to look up the position of the obstacle in the `map` frame; to do so, it requests the transform from `camera` (the obstacle's current frame) to the `map` frame (the desired frame). `tf2` then calculates a single transform from `camera` to `map` that combines all the intermediate transforms and passes it back to the navigation system, and the navigation then transforms the pose into the correct frame.
+
+## Data
+
+### Extended Kalman Filter Odometry
+
+With transform frames in mind, it's time to correct a detail from [my previous blog post](/blog/viam-rover-calibration). I said that the EKF publishes odometry information, which is true, but it's not the whole truth. The EKF algorithm also publishes a transform from `odom` to `base_link` (meaning, it updates `tf2` with the latest transform between the two). This is important because it's how the rest of the navigation stack uses the EKF localisation information.
+
+Think of `odom` as centred on the robot's starting position. As the robot moves, the EKF updates the transform from `odom` to `base_link`. Now, when the navigation system wants to know the position of an obstacle, it uses `tf2` to look up the transform from `map` through to `camera`:
+
+```math
+\mathrm{map} \rightarrow \mathrm{odom} \rightarrow \mathrm{base\_link} \rightarrow \mathrm{camera}
+```
+
+Having this extra frame between `map` and `base_link` is very helpful, because the EKF tracking isn't perfect. Over time, errors with the sensors will build up and the robot's calculated position will drift away from its true position. The localisation system can estimate the position of the robot and correct for the EKF drift, which it does by publishing a new transform between `map` and `odom`. That means we have the following tree:
+
+<figure className="text--center">
+![tf tree showing map to odom to base_link to camera](./img/tf_tree.webp)
+</figure>
+
+This lets the odometry estimate remain continuous while localisation adjusts the robot’s estimated position in the map.
+
+With this chain of frames, the navigation system can transform an obstacle from the `camera` frame to the `map` frame, and it should be up-to-date with the robot's pose from the localisation system, even correcting for errors in odometry. How neat is that?!
+
+### Depth Image to Scan Conversion
+
+The RealSense D421 produces a depth image which _can_ be directly fed into the localisation system, but when I tried to do this directly, I found the generated map was worse than using scan data. Also, I found that the robot considered the space close around itself that it couldn't see to be unknown space, and at the time it refused to navigate through unknown space, leaving it on a small island of its own creation!
+
+Hence, I switched to converting the depth image to scan data, just like you would get directly from a lidar. This allowed the rover to build more accurate maps (from my testing) and fill in the space between the robot and the scan point with free space, as scan data allows the mapping system to mark the space along valid scan rays as free. Filling in the space allowed the robot to navigate properly in those areas.
+
+This is managed by the `depthimage_to_laserscan` node. With `scan_height` set to 1 (the default), it subscribes to depth images from the RealSense module, reads the centre row of the depth image, and converts it into a scan that the robot can use for mapping.
+
+Take this colourised depth image of me at my desk chair:
+
+<figure className="text--center">
+![RealSense D421 image colourised to show person sitting at a desk chair](./img/depth_colour.webp)
+</figure>
+
+The centre row is taken, and the depth data converted into scan data.
+
+<figure className="text--center">
+![Colourised centre row with greyscale outside](./img/depth_colour_row.webp)
+</figure>
+
+The scan is published on the `/scan` topic and used by both the localisation and the navigation systems. However, the scan is limited compared to a 2D lidar because it only covers the field of view in front of the robot, and obstacles outside of the sampled centre row will not appear in the scan.
+
+## Localisation
+
+The localisation system uses EKF-filtered odometry, scan data derived from depth images, and infrared imagery for either localisation or SLAM. For the rover, these tasks are performed by [RTAB-Map](https://introlab.github.io/rtabmap/), which can be easily installed alongside ROS 2. We could also use other SLAM implementations, such as SLAM Toolbox, but RTAB-Map is particularly useful for our rover because it can be configured to use visual and depth information from the camera alongside odometry to build and maintain the map.
+
+We can see SLAM in action when we run the robot's mapping stage:
+
+- **If** the robot faces a known part of the map, **then** its pose estimate can improve.
+- **If** the robot faces an unknown part of the map, **then** that part of the map starts to fill in.
+
+As RTAB-Map fills in the map, it also stores a database of _features_, which are notable points from the camera. The RealSense D421 doesn't have a conventional colour camera, but it does have two infrared cameras for calculating depth. Fortunately, RTAB-Map doesn't need colour information to identify visual features, so we can use an infrared image from one of these cameras instead.
+
+By comparing features from a fresh camera image with the features in the database, the algorithm can determine whether the robot is in an existing part of the map or a new one, and estimate the robot's pose. This works both during the mapping stage, where the database is being built, and during the exploration phase, where the previous database is loaded and used for localisation.
+
+Imagine driving the robot all the way around a room and returning to its starting position. Due to accumulated odometry errors, the robot might think it's 30 cm away from where it started. It might even have drawn the same wall twice!
+
+However, if RTAB-Map recognises features from the starting location and confirms that the robot has returned to the same place, it can correct its estimates of previous robot poses, bringing the map back into alignment. This process of recognising a previously visited location and establishing a connection to it is known as loop closure.
+
+The pose estimated by RTAB-Map is then compared to the estimate from `odom`. If they're different, the error is corrected by publishing a new `map` -> `odom` transform, exactly as discussed in the previous section.
+
+### RTAB-Map In Action
+
+The [launch file](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/launch/rtabmap_d421.launch.py) for RTAB-Map is available in the [GitHub repository](https://github.com/mikelikesrobots/viam-rover2), as well as its configuration, which is split across the [`rtabmap_d421.yaml` file](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rtabmap_d421.yaml) and the [`rover2_nav.param.yaml` file](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml).
+
+Following this stage, we can either run mapping mode (delete previous map and database, record from scratch) or exploring mode (load previous map and database). The camera data is converted to scan data and used for mapping and localising. Hence, our rover knows where it is and what's around it; now we just need to do something with that information. In this case, we're going to navigate through it using Nav2.
+
+## Navigation
+
+While there are more libraries available for navigation in ROS 2, by far the most used and recognised is [Nav2](https://docs.nav2.org/jazzy/). That's why this system uses a Nav2 block to manage all the navigation.
+
+Nav2 is a navigation framework that allows you to launch different servers with configured plugins. The plugins change the behaviour of the navigation system overall. The servers used for the rover's navigation system are shown below.
+
+<figure className="text--center">
+![Architecture of Nav2 system](./img/nav_servers.webp)
+</figure>
+
+Each part of the system is described in the remainder of this section.
+
+:::note Choosing a Destination
+
+For the rover, the destination waypoint is selected automatically by a node called `wandering`, from [Intel's `wandering_app` package](https://developer.robotics.intel.com/development-stack/software_references/amr/simulation/wandering_sim/index.html). It tries to select positions on the edge of unexplored space to help the robot automatically explore a map fully. It will still do this during the exploration phase, when your robot is no longer mapping, so make sure you've mapped everywhere the robot can reach!
+
+:::
+
+All of the nodes are launched in [`nav2_bringup.launch.py`](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/launch/nav2_bringup.launch.py), such as the [Lifecycle Manager](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/launch/nav2_bringup.launch.py#L66-L74):
+
+```python
+Node(
+    package="nav2_lifecycle_manager",
+    executable="lifecycle_manager",
+    ...
+)
+```
+
+Each node has configuration in the [`rover2_nav.param.yaml`](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml). As I talk about each server in the diagram, I'll pull out relevant/interesting configuration from this file.
+
+### Lifecycle Manager
+
+This is the only node not pictured in the diagram. It is responsible for managing the lifecycles of all the other nodes, but doesn't directly contribute to any navigation.
+
+### Behaviour Tree
+
+Behaviour trees in general allow developers to tell a system how to move between tasks, or behaviours. You can find the [rover's behaviour tree](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/navigate_to_pose_gentle_recovery_jazzy.xml) in the GitHub repository. For the navigation system, the behaviour tree manages the navigation behaviour and error handling. If the system is operating correctly, the data flows along the top row of the diagram, but if an error occurs, recovery actions along the red/bottom row of the diagram take place instead (the Recovery Behaviours path).
+
+For example, if the planner fails to plan a route, the behaviour tree will clear the Local Costmap and try again. If the robot fails to track the route using the controller, the behaviour tree will clear costmaps, try one of three recovery actions, then replan the route. The three actions are backing off a short way, turning the robot, and waiting a few seconds.
+
+The configuration is simple; the only point to make is that the behaviour tree, like other components, can be configured to [watch particular transform frames](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml#L5-L23) for information:
+
+```yaml
+global_frame: map
+robot_base_frame: base_link
+```
+
+This is how the Nav2 servers know which frames to transform between. This happens automatically within the server, as long as the transform frames exist.
+
+### Recovery Behaviours
+
+When the Behaviour Tree is executing normally or recovering from errors, it executes actions by requesting them from other servers. For example, if the planner fails to find a route, the Behaviour Tree can request that the Controller clear the Local Costmap, then retry path planning.
+
+The Behaviours server configures actions that the Behaviour Tree can take, such as movements. It's a way of giving the Behaviour Tree more options to take. For example, if the Behaviour Tree has an action to back up the robot (potentially away from an obstacle), it's the Behaviours server that makes this action available.
+
+The component offers four actions: spinning, backing up, driving on a heading, and waiting. The Behaviour Tree only uses the spin, back up, and wait actions, but Behaviours still [makes all of them available](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml#L220-L228):
+
+```yaml
+behavior_plugins: ["spin", "backup", "drive_on_heading", "wait"]
+spin:
+    plugin: "nav2_behaviors::Spin"
+backup:
+    plugin: "nav2_behaviors::BackUp"
+drive_on_heading:
+    plugin: "nav2_behaviors::DriveOnHeading"
+wait:
+    plugin: "nav2_behaviors::Wait"
+```
+
+This is our first example of configuring Nav2 plugins. Each of these four plugins provides a different recovery behaviour, and the Behaviour Tree specifies the parameters for each action, such as how far to back up.
+
+### Global Planner
+
+This server is responsible for producing the Global Costmap based on the map data from localisation and the scan data from the RealSense camera.
+
+:::tip Costmaps
+
+Nav2 uses costmaps to decide where the robot can travel and which routes are preferable. A costmap divides the floor into a grid and assigns a cost to each cell. Open space has a low cost, space close to obstacles has a higher cost, and obstacles are marked as impassable. This data can then be used for planning the lowest-cost path between two points.
+
+There are two costmaps:
+
+- Global Costmap: produced by the Global Planner. This is a large map, updated less frequently, and used for planning navigation routes.
+- Local Costmap: produced by the Controller. This is a smaller map based on the robot's position. It's updated more frequently and used for local movement and obstacle avoidance.
+
+The diagram below shows how a costmap looks:
+
+<figure className="text--center">
+![Costmap example](./img/costmap.webp)
+<figcaption>
+  RViz/Nav2 costmap screenshot by WarTurtle (29 March 2022).<br />
+  Originally published on ROS Answers, now available on [Robotics Stack Exchange](https://robotics.stackexchange.com/questions/101421/).<br />
+  Licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Converted to WebP.
+</figcaption>
+</figure>
+
+Each costmap is built from configured layers, just like layers in image editing software. Each costmap has its own configured layers. For the rover, [both use the following layer types](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml#L84-L172):
+
+- Static layer: provides known walls and obstacles in an occupancy-grid map, either loaded from disk or published live by SLAM.
+- Obstacle layer: uses live sensor readings to mark current obstacles and clear previously detected obstacles when new readings show that the space is free.
+- Inflation layer: adds cost around obstacles to encourage the robot to leave clearance when moving past them.
+
+If you place a box in the room after mapping, it won't appear in the saved map, but the robot's scan can detect it, allowing the obstacle layer to mark it in the costmap.
+
+:::
+
+The global planner is configured to use a grid-based planner with `NavfnPlanner`, as shown in [its configuration](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml#L187-L203):
+
+```yaml
+planner_plugins: ["GridBased"]
+GridBased:
+    plugin: "nav2_navfn_planner::NavfnPlanner"
+    tolerance: 0.20
+```
+
+Here, again, we see that the `planner_server` is configured with a plugin. We give the plugin a name, `GridBased`, and specify that it should use the `NavfnPlanner` implementation. We can then configure parameters specific to that implementation, such as `tolerance`. This is a pattern we'll see across Nav2 configuration files.
+
+### Smoother
+
+The Global Planner creates a path for the robot to follow, which is published on `/plan`. The Behaviour Tree passes this path to the Smoother server to smooth it out so it's easier for the robot to follow. The smoothed path is also published on `/plan_smoothed` (hence enabling those topics in the [Setting up Foxglove](#setting-up-foxglove) section).
+
+The Smoother server is configured to use the [`SimpleSmoother` plugin](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml#L205-L213):
+
+```yaml
+smoother_plugins: ["simple_smoother"]
+simple_smoother:
+    plugin: "nav2_smoother::SimpleSmoother"
+    tolerance: 1.0e-10
+    max_its: 1000
+    do_refinement: True
+```
+
+### Controller Server
+
+The Behaviour Tree passes the smoothed path to the Controller server, which turns it into movement commands for the robot. Instead of directly sending those velocity commands on `/cmd_vel`, it uses an intermediate topic, `/cmd_vel_nav`. This is so that other navigation components can alter the movement commands before they reach the robot.
+
+The Controller server maintains the Local Costmap, which represents the area immediately surrounding the robot. Our rover uses an algorithm called Regulated Pure Pursuit, which follows the planned path and uses the Local Costmap to check for potential collisions. However, it can't independently navigate around obstacles. If an obstacle blocks the path, the Global Planner can calculate a new route around it.
+
+The Local Costmap is also used by Recovery Behaviours to check that their planned movements won't cause collisions.
+
+The Controller server checks its progress using the `PoseProgressChecker` and follows the path using the `RegulatedPurePursuitController`. These [can be altered](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml#L56-L57) to use different algorithms, such as the more complex controllers that do obstacle avoidance:
+
+```yaml
+FollowPath:
+    plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+```
+
+### Velocity Smoother
+
+The Velocity Smoother subscribes to velocity commands from `/cmd_vel_nav` and _smooths them out_. In this case, that means [limiting linear acceleration and deceleration](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml#L259C1-L260) to $$0.80\,\mathrm{m}\,\mathrm{s}^{-2}$$ and angular acceleration and deceleration to $$8.0\,\mathrm{rad}\,\mathrm{s}^{-2}$$.
+
+```yaml
+max_accel: [0.8, 0.0, 8.0]
+max_decel: [-0.8, 0.0, -8.0]
+```
+
+The middle value is zero because the differential-drive rover can't move sideways.
+
+The Velocity Smoother also removes very small velocity commands to stop the robot jerking, and decelerates towards zero when commanded to stop or when incoming commands time out.
+
+Once it has determined the smoothed velocity commands, it publishes them to another intermediate topic: `/cmd_vel_smooth`.
+
+### Collision Monitor
+
+This is the last component in this rover's navigation system. It is responsible for stopping or slowing the robot if it detects an obstacle within a specific area.
+
+To do this, it takes velocity commands from `/cmd_vel_smooth` and converted scan data from the RealSense camera. In this case, it's configured to watch an area in front of the robot and a little to either side. If at least four scan points fall within this area, the robot is slowed to a maximum speed of $$0.25\,\mathrm{m}\,\mathrm{s}^{-1}$$. Requiring four scan points helps prevent noisy measurements from unnecessarily slowing the robot down.
+
+<figure className="text--center">
+<div style={{ backgroundColor: '#fff' }}>
+
+![Diagram showing footprint extending out from robot](./svg/collision_monitor.svg)
+
+</div>
+<figcaption>Diagram showing the polygon for the slowdown footprint, which is 15 cm to either side of the robot and extends 45 cm from the front of the robot.</figcaption>
+</figure>
+
+The collision monitor can be configured with multiple polygons, each configured with an action. For example, you could specify a circle around the robot, or a very specific shape in space like a 5-pointed star. Each polygon allows one of the following actions:
+
+- Stop the robot entirely
+- Reduce velocity by a configured proportion (e.g. slow down by 50%)
+- Slow the robot to a maximum speed (as for the rover)
+- Reduce the speed to keep the predicted collision time the same. This means slowing the robot more as it gets closer to a potential collision.
+
+The only polygon that's both active and configured to be used by the [Collision Monitor is `PolygonSlow`](https://github.com/mikelikesrobots/viam-rover2/blob/3eb8299f6a8ed4c3d793ad2e6db5d9f82fdfaf5e/bringup/config/rover2_nav.param.yaml#L322-L328):
+
+```yaml
+PolygonSlow:
+    type: "polygon"
+    points: "[[0.50, 0.30], [0.50, -0.30], [0.05, -0.30], [0.05, 0.30]]"
+    action_type: "limit"
+    min_points: 4
+    linear_limit: 0.25
+```
+
+This shows the footprint which defines the area shown above, and the limit action type with a linear limit of 0.25 m/s.
+
+Finally, the Collision Monitor publishes the filtered velocity commands to `/cmd_vel`, where the robot will act on them.
+
+:::info Autonomous Exploration!
+
+If everything has been configured correctly, that _should_ mean accurately mapping a room, followed by autonomously exploring it!
+
+:::
+
+## Conclusion
+
+Following this and the few posts before it, we have now taken a rover kit from Viam and built an autonomously exploring rover on top. You should be able to remotely operate it, use it for mapping a room, and set it to autonomously explore that room after mapping, all done by using data from the front-facing RealSense camera alongside wheel encoders and an IMU - and all for roughly $400 for the original build!
+
+Beyond getting the rover moving, we've seen how the navigation stack fits together: odometry tracks its movement, RTAB-Map builds a map and corrects its estimated pose, and Nav2 plans paths and turns them into movement commands. Transform frames connect these components, allowing them to work with the same sensor data even as the robot moves around.
+
+Now you can start making the rover your own. Add a "Start Exploring" button, play with some of the navigation parameters, or change the Foxglove visualisation so you can better see what's going on. Tweak one thing at a time to see what effect it has.
+
+Even though the Viam Rover kit is no longer available, I hope this series gives you a useful starting point for building your own autonomous robot. The [source code](https://github.com/mikelikesrobots/viam-rover2) is available to explore and adapt, and I'd love to hear what you build with it.

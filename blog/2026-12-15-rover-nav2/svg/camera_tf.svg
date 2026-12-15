@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="800"
+   height="600"
+   viewBox="0 0 800 600"
+   role="img"
+   aria-labelledby="title desc"
+   version="1.1"
+   id="svg19"
+   sodipodi:docname="camera_tf.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <sodipodi:namedview
+     id="namedview19"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="1.0102788"
+     inkscape:cx="141.54509"
+     inkscape:cy="235.08362"
+     inkscape:window-width="2560"
+     inkscape:window-height="1361"
+     inkscape:window-x="2551"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg19" />
+  <title
+     id="title">Robot and camera distances to an obstacle</title>
+  <desc
+     id="desc">Top view of a rectangular robot labelled base_link, 30 cm wide and 22 cm long. The camera is at the front, 10 cm forward of the robot centre. An obstacle ahead is 1 m from the camera and 1.1 m from the robot centre. Schematic; distances are not drawn to scale.</desc>
+  <defs
+     id="defs1">
+    <marker
+       id="arrow"
+       viewBox="0 0 10 10"
+       refX="5"
+       refY="5"
+       markerWidth="7"
+       markerHeight="7"
+       orient="auto-start-reverse">
+      <path
+         d="M 0,0 10,5 0,10 Z"
+         fill="context-stroke"
+         id="path1" />
+    </marker>
+    <style
+       id="style1">
+      text { font-family: Arial, Helvetica, sans-serif; fill: #172b43; }
+      .dimension { fill: none; stroke: #52647a; stroke-width: 2; marker-start: url(#arrow); marker-end: url(#arrow); }
+      .extension { fill: none; stroke: #b2becb; stroke-width: 1.5; }
+      .label { font-size: 22px; }
+      .small { font-size: 17px; fill: #52647a; }
+    </style>
+  </defs>
+  <text
+     x="534.51184"
+     y="47.802673"
+     class="small"
+     id="text2">Distances not to scale</text>
+  <!-- The lower face is the common reference for both obstacle distances. -->
+  <rect
+     x="67"
+     y="51.707306"
+     width="240"
+     height="43"
+     rx="5"
+     fill="#f4b66a"
+     stroke="#9b5b16"
+     stroke-width="2"
+     id="rect2" />
+  <text
+     x="187"
+     y="79.707306"
+     text-anchor="middle"
+     font-size="21px"
+     font-weight="700"
+     id="text3">Obstacle</text>
+  <path
+     d="M 187,94.707306 V 386.70731"
+     stroke="#b2becb"
+     stroke-width="2"
+     stroke-dasharray="7, 7"
+     id="path3" />
+  <path
+     d="M 307,94.707306 H 723"
+     class="extension"
+     id="path4" />
+  <!-- Body: 8 SVG units per cm. Camera is 80 units forward of centre. -->
+  <rect
+     x="67"
+     y="386.70731"
+     width="240"
+     height="176"
+     rx="3"
+     fill="#eaf1fa"
+     stroke="#355d87"
+     stroke-width="3"
+     id="rect4" />
+  <path
+     d="m 187,410.70731 v 64"
+     stroke="#7491b1"
+     stroke-width="1.5"
+     stroke-dasharray="5, 5"
+     id="path5" />
+  <circle
+     cx="187"
+     cy="394.70731"
+     r="8"
+     fill="#087e8b"
+     stroke="#ffffff"
+     stroke-width="2"
+     id="circle5" />
+  <path
+     d="m 199,394.70731 129,-47 h 37"
+     fill="none"
+     stroke="#087e8b"
+     stroke-width="2"
+     id="path6" />
+  <text
+     x="337"
+     y="335.70731"
+     font-size="24px"
+     font-weight="700"
+     style="fill:#087e8b"
+     id="text6">camera</text>
+  <circle
+     cx="187"
+     cy="474.70731"
+     r="6"
+     fill="#355d87"
+     id="circle6" />
+  <path
+     d="m 175,474.70731 h 24 m -12,-12 v 24"
+     stroke="#355d87"
+     stroke-width="2"
+     id="path7" />
+  <text
+     x="186.27002"
+     y="529.31866"
+     text-anchor="middle"
+     font-size="26px"
+     font-weight="700"
+     id="text7">base_link</text>
+  <!-- Width and length dimensions. -->
+  <!-- All distance endpoints use the camera dot or the robot centre. -->
+  <path
+     d="m 200,394.70731 h 367 m -367,80 h 523"
+     class="extension"
+     id="path12" />
+  <path
+     d="m 393,400.82517 v 67.76428"
+     class="dimension"
+     id="path13" />
+  <text
+     x="411"
+     y="433.70731"
+     class="label"
+     id="text13">10 cm</text>
+  <text
+     x="411"
+     y="457.70731"
+     class="small"
+     id="text14">from centre</text>
+  <path
+     d="M 551,101.37487 V 387.21216"
+     class="dimension"
+     style="stroke:#087e8b"
+     id="path14" />
+  <rect
+     x="494"
+     y="213.70731"
+     width="114"
+     height="61"
+     rx="7"
+     fill="#ffffff"
+     id="rect14" />
+  <text
+     x="551"
+     y="238.70731"
+     text-anchor="middle"
+     font-size="28px"
+     font-weight="700"
+     style="fill:#087e8b"
+     id="text15">1 m</text>
+  <text
+     x="551"
+     y="263.70731"
+     text-anchor="middle"
+     class="small"
+     id="text16">to camera</text>
+  <path
+     d="M 707,100.73338 V 468.62594"
+     class="dimension"
+     style="stroke:#355d87"
+     id="path16" />
+  <rect
+     x="628"
+     y="250.70731"
+     width="158"
+     height="66"
+     rx="7"
+     fill="#ffffff"
+     id="rect16" />
+  <text
+     x="707"
+     y="278.70731"
+     text-anchor="middle"
+     font-size="28px"
+     font-weight="700"
+     style="fill:#355d87"
+     id="text17">1.1 m</text>
+  <text
+     x="707"
+     y="304.70731"
+     text-anchor="middle"
+     class="small"
+     id="text18">to robot centre</text>
+  <text
+     x="-238.5"
+     y="656.07361"
+     class="small"
+     id="text19" />
+  <metadata
+     id="metadata19">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:title>Robot and camera distances to an obstacle</dc:title>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+</svg>
