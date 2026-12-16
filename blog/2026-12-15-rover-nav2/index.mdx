@@ -171,6 +171,15 @@ The robot will not move unless it is commanded to using messages sent over ROS 2
 ![Animation showing the process of mapping a room using teleoperation buttons](./gif/mapping.gif)
 </figure>
 
+As the map takes shape, check that the angles between walls match those in the room and that obstacles appear where you'd expect them. Keep an eye on how far the robot jumps on the map each time its estimated position is corrected.
+
+<figure className="text--center image-pair">
+![Map showing a single wall twice](./img/double_wall.webp)
+![Corrected map showing the wall once](./img/corrected_wall.webp)
+
+<figcaption>Example of corrupted map with double wall (left) and corrected wall (right).</figcaption>
+</figure>
+
 If you've moved the robot around the room as much as you want to explore, and the map looks clean, this step is complete. Quit the current launch script with Ctrl+C and move on to the next section. This will automatically save the current map and database to file, ready to load during the exploration phase.
 
 ### Exploring the Room
